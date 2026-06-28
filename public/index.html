@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>US Data Scraper — Find Businesses Without Websites</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="nav-content">
+      <div class="nav-brand">
+        <span class="brand-icon">&#9670;</span>
+        <span class="brand-text">DataScraper<span class="brand-accent">.pro</span></span>
+      </div>
+      <div class="nav-links">
+        <a href="#" class="nav-link active">Dashboard</a>
+        <a href="#" class="nav-link">About</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-content">
+      <div class="hero-badge">Real-time Business Intelligence</div>
+      <h1 class="hero-title">Uncover <span class="gradient-text">Untapped</span> Business Opportunities</h1>
+      <p class="hero-subtitle">
+        Scan millions of US businesses to find companies without a web presence — 
+        prime prospects ready for your services. Get names, phone numbers, and insights instantly.
+      </p>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <span class="stat-value">10M+</span>
+          <span class="stat-label">Businesses Indexed</span>
+        </div>
+        <div class="hero-stat">
+          <span class="stat-value">50</span>
+          <span class="stat-label">States Covered</span>
+        </div>
+        <div class="hero-stat">
+          <span class="stat-value">Real-Time</span>
+          <span class="stat-label">Data Freshness</span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button class="btn btn-primary btn-glow" id="scanBtn" onclick="startScan()">
+          <span class="btn-icon">&#9830;</span>
+          <span class="btn-text">Start Scan</span>
+        </button>
+        <button class="btn btn-outline" onclick="exportCSV()" id="exportBtn" disabled>
+          <span class="btn-icon">&#8615;</span>
+          <span class="btn-text">Export CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="scan-panel" id="scanPanel">
+    <div class="container">
+      <div class="scan-progress" id="scanProgress" style="display:none;">
+        <div class="progress-header">
+          <div class="progress-title">
+            <span class="pulse-dot"></span>
+            <span id="scanStatusText">Scanning business directories...</span>
+          </div>
+          <span class="progress-count" id="progressCount">0 / 0</span>
+        </div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-details">
+          <span id="progressDetail">Initializing scan engines...</span>
+          <span id="progressPercent">0%</span>
+        </div>
+      </div>
+
+      <div class="scan-filters" id="scanFilters">
+        <div class="filter-group">
+          <label class="filter-label">Filter by State</label>
+          <select class="filter-select" id="stateFilter" onchange="applyFilters()">
+            <option value="">All States</option>
+          </select>
+        </div>
+        <div class="filter-group filter-search">
+          <label class="filter-label">Search</label>
+          <input type="text" class="filter-input" id="searchInput" placeholder="Company, city, industry..." oninput="applyFilters()">
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Results per page</label>
+          <select class="filter-select" id="limitSelect" onchange="applyFilters()">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="results-header" id="resultsHeader" style="display:none;">
+        <div class="results-info">
+          <span class="results-badge" id="resultsCount">0</span>
+          <span class="results-label">businesses found without a website</span>
+        </div>
+        <div class="results-scan-info">
+          <span class="scan-source" id="scanSources"></span>
+          <span class="scan-time" id="scanTime"></span>
+        </div>
+      </div>
+
+      <div class="table-container" id="resultsTable" style="display:none;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Company Name</th>
+              <th>Phone</th>
+              <th>Location</th>
+              <th>Industry</th>
+              <th>Employees</th>
+              <th>Revenue</th>
+              <th>Rating</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination" id="pagination" style="display:none;">
+        <button class="btn btn-sm" id="prevPage" onclick="changePage(-1)">&larr; Previous</button>
+        <span class="page-info" id="pageInfo">Page 1 of 1</span>
+        <button class="btn btn-sm" id="nextPage" onclick="changePage(1)">Next &rarr;</button>
+      </div>
+
+      <div class="empty-state" id="emptyState" style="display:none;">
+        <div class="empty-icon">&#128269;</div>
+        <h3>No Results Yet</h3>
+        <p>Click "Start Scan" to begin searching for businesses without a website in our database.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2026 DataScraper.pro — Business Intelligence Platform</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

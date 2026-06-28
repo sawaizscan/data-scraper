@@ -1,0 +1,14 @@
+{
+  "name": "us-data-scraper",
+  "version": "1.0.0",
+  "description": "US Business Data Scraper - Find companies without websites for lead generation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  }
+}
