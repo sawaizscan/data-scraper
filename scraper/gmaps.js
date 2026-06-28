@@ -103,7 +103,7 @@ async function searchGoogleMaps(browser, industry, city, state, progressCb) {
 
     for (const biz of businesses) {
       if (!biz.phone) continue;
-
+      if (biz.hasWebsite) continue;
       results.push({
         company: biz.name,
         phone: biz.phone,
