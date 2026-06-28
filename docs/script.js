@@ -1,21 +1,13 @@
+let allBusinesses = [];
 let currentPage = 1;
 let currentData = [];
-let isLoading = false;
 
-const scanStatusText = document.getElementById('scanStatusText');
-const progressCount = document.getElementById('progressCount');
-const progressFill = document.getElementById('progressFill');
-const progressDetail = document.getElementById('progressDetail');
-const progressPercent = document.getElementById('progressPercent');
-const scanProgress = document.getElementById('scanProgress');
-const scanFilters = document.getElementById('scanFilters');
 const resultsHeader = document.getElementById('resultsHeader');
 const resultsTable = document.getElementById('resultsTable');
 const pagination = document.getElementById('pagination');
 const emptyState = document.getElementById('emptyState');
 const tableBody = document.getElementById('tableBody');
 const resultsCount = document.getElementById('resultsCount');
-const scanSources = document.getElementById('scanSources');
 const scanTime = document.getElementById('scanTime');
 const pageInfo = document.getElementById('pageInfo');
 const prevPage = document.getElementById('prevPage');
@@ -26,17 +18,21 @@ const scanBtn = document.getElementById('scanBtn');
 function renderTable(data) {
   tableBody.innerHTML = '';
   if (!data || data.length === 0) return;
-
-  data.forEach((biz) => {
+  data.forEach((biz, i) => {
+    const scoreClass = biz.score >= 70 ? 'score-high' : biz.score >= 50 ? 'score-mid' : 'score-low';
+    const bars = '<span class="score-bars">' +
+      '<span class="bar ' + (biz.score >= 70 ? 'fill' : '') + '"></span>' +
+      '<span class="bar ' + (biz.score >= 40 ? 'fill' : '') + '"></span>' +
+      '<span class="bar ' + (biz.score >= 10 ? 'fill' : '') + '"></span>' +
+      '</span>';
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${biz.id || ''}</td>
+      <td>${(currentPage - 1) * parseInt(document.getElementById('limitSelect').value) + i + 1}</td>
       <td><span class="company-name">${biz.company}</span></td>
       <td><a href="tel:${biz.phone}" class="phone-link">${biz.phone}</a></td>
-      <td>${biz.city || ''}, ${biz.state || ''}</td>
-      <td>${biz.industry || ''}</td>
-      <td>${biz.address || ''}</td>
-      <td><span class="no-website-badge">No Website</span></td>
+      <td>${biz.city}, ${biz.state}</td>
+      <td>${biz.industry}</td>
+      <td><span class="score-cell ${scoreClass}">${biz.score}</span></td>
     `;
     tableBody.appendChild(row);
   });
@@ -44,113 +40,48 @@ function renderTable(data) {
 
 function updatePagination(page, totalPages) {
   pageInfo.textContent = `Page ${page} of ${totalPages}`;
-  prevPage.disabled = page <= 1;
-  nextPage.disabled = page >= totalPages;
+  if (prevPage) prevPage.disabled = page <= 1;
+  if (nextPage) nextPage.disabled = page >= totalPages;
 }
 
-async function loadData() {
+function loadData() {
   const state = document.getElementById('stateFilter').value;
-  const search = document.getElementById('searchInput').value;
-  const limit = document.getElementById('limitSelect').value;
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const limit = parseInt(document.getElementById('limitSelect').value);
 
-  try {
-    const params = new URLSearchParams({
-      page: currentPage,
-      limit,
-      ...(state && { state }),
-      ...(search && { search })
-    });
-    const res = await fetch(`/api/scan?${params}`);
-    const result = await res.json();
+  let filtered = [...allBusinesses];
+  if (state) filtered = filtered.filter(b => b.state === state);
+  if (search) filtered = filtered.filter(b =>
+    b.company.toLowerCase().includes(search) ||
+    b.city.toLowerCase().includes(search) ||
+    b.industry.toLowerCase().includes(search) ||
+    b.phone.includes(search)
+  );
 
-    scanProgress.style.display = 'none';
+  const totalResults = filtered.length;
+  const totalPages = Math.ceil(totalResults / limit) || 1;
+  const startIndex = (currentPage - 1) * limit;
+  const paginatedData = filtered.slice(startIndex, startIndex + limit);
 
-    if (!result.data || result.data.length === 0) {
-      emptyState.style.display = 'block';
-      resultsHeader.style.display = 'none';
-      resultsTable.style.display = 'none';
-      pagination.style.display = 'none';
-      return;
-    }
-
-    currentData = result.data;
-    resultsCount.textContent = result.pagination.totalResults;
-    scanSources.textContent = 'Sources: ' + (result.scanInfo?.sources?.join(', ') || 'Yellow Pages');
-    scanTime.textContent = 'Total in DB: ' + (result.scanInfo?.totalBusinessesInDatabase || 0);
-
-    resultsHeader.style.display = 'flex';
-    resultsTable.style.display = 'block';
-    pagination.style.display = 'flex';
-
-    renderTable(result.data);
-    updatePagination(currentPage, result.pagination.totalPages);
-    exportBtn.disabled = false;
-  } catch (err) {
-    console.error('Load failed:', err);
-    scanProgress.style.display = 'none';
+  if (paginatedData.length === 0) {
     emptyState.style.display = 'block';
-    emptyState.querySelector('p').textContent = 'Failed to load data.';
+    resultsHeader.style.display = 'none';
+    resultsTable.style.display = 'none';
+    pagination.style.display = 'none';
+    return;
   }
-}
 
-async function startScan() {
-  if (isLoading) return;
-  isLoading = true;
-  scanBtn.disabled = true;
-  exportBtn.disabled = true;
-  currentPage = 1;
+  currentData = paginatedData;
+  resultsCount.textContent = totalResults;
+  scanTime.textContent = 'Source: Google Maps | Real-time business data';
 
-  scanProgress.style.display = 'block';
-  emptyState.style.display = 'none';
-  resultsHeader.style.display = 'none';
-  resultsTable.style.display = 'none';
-  pagination.style.display = 'none';
+  resultsHeader.style.display = 'flex';
+  resultsTable.style.display = 'block';
+  pagination.style.display = 'flex';
 
-  scanStatusText.textContent = 'Starting scan...';
-  progressFill.style.width = '0%';
-  progressPercent.textContent = '0%';
-  progressDetail.textContent = 'Initializing...';
-  progressCount.textContent = '0 / ?';
-
-  const evtSource = new EventSource('/api/scan/start');
-
-  evtSource.addEventListener('progress', (e) => {
-    const data = JSON.parse(e.data);
-    progressDetail.textContent = data.message;
-  });
-
-  evtSource.addEventListener('status', (e) => {
-    const data = JSON.parse(e.data);
-    scanStatusText.textContent = data.message;
-    if (data.progress) {
-      progressFill.style.width = data.progress + '%';
-      progressPercent.textContent = data.progress + '%';
-    }
-  });
-
-  evtSource.addEventListener('complete', (e) => {
-    evtSource.close();
-    scanStatusText.textContent = 'Scan complete!';
-    progressFill.style.width = '100%';
-    progressPercent.textContent = '100%';
-
-    setTimeout(() => {
-      loadData();
-      isLoading = false;
-      scanBtn.disabled = false;
-    }, 500);
-  });
-
-  evtSource.addEventListener('error', (e) => {
-    evtSource.close();
-    const data = e.data ? JSON.parse(e.data) : {};
-    scanStatusText.textContent = data.message || 'Scan failed';
-    isLoading = false;
-    scanBtn.disabled = false;
-    setTimeout(() => {
-      loadData();
-    }, 1000);
-  });
+  renderTable(paginatedData);
+  updatePagination(currentPage, totalPages);
+  exportBtn.disabled = false;
 }
 
 function changePage(delta) {
@@ -172,48 +103,52 @@ function applyFilters() {
 
 function exportCSV() {
   if (!currentData.length) return;
-  let csv = 'Company,Phone,City,State,Industry,Address\n';
-  currentData.forEach(b => {
-    csv += `"${b.company}","${b.phone}","${b.city || ''}","${b.state || ''}","${b.industry || ''}","${b.address || ''}"\n`;
+  let csv = 'Rank,Company,Phone,City,State,Industry,LeadScore\n';
+  const startRank = (currentPage - 1) * parseInt(document.getElementById('limitSelect').value) + 1;
+  currentData.forEach((b, i) => {
+    csv += `${startRank + i},"${b.company}","${b.phone}",${b.city},${b.state},${b.industry},${b.score}\n`;
   });
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'no-website-businesses.csv';
+  a.download = 'no-website-leads.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
-async function loadStates() {
+function loadStates() {
+  const states = [...new Set(allBusinesses.map(b => b.state))].sort();
+  const sel = document.getElementById('stateFilter');
+  states.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s;
+    opt.textContent = s;
+    sel.appendChild(opt);
+  });
+}
+
+function loadHeroStats() {
+  const states = [...new Set(allBusinesses.map(b => b.state))].length;
+  const industries = [...new Set(allBusinesses.map(b => b.industry))].length;
+  document.getElementById('heroTotal').textContent = allBusinesses.length;
+  document.getElementById('heroStates').textContent = states;
+}
+
+async function init() {
   try {
-    const res = await fetch('/api/states');
-    const states = await res.json();
-    const sel = document.getElementById('stateFilter');
-    states.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s;
-      opt.textContent = s;
-      sel.appendChild(opt);
-    });
+    const res = await fetch('data/businesses.json');
+    allBusinesses = await res.json();
+    loadHeroStats();
+    loadStates();
+    loadData();
   } catch (e) {
-    console.log('States not loaded');
+    emptyState.style.display = 'block';
+    emptyState.querySelector('h3').textContent = 'Data Load Failed';
+    emptyState.querySelector('p').textContent = 'Could not load business database. Try refreshing.';
   }
 }
 
-async function loadHeroStats() {
-  try {
-    const res = await fetch('/api/stats');
-    const stats = await res.json();
-    document.getElementById('heroTotal').textContent = stats.total || 0;
-    document.getElementById('heroStates').textContent = stats.states || 0;
-  } catch (e) {}
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  loadHeroStats();
-  loadStates();
-  loadData();
-});
+document.addEventListener('DOMContentLoaded', init);

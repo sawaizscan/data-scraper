@@ -487,6 +487,18 @@ body {
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+.score-cell {
+  font-weight: 700;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.score-cell.score-high { color: var(--green); }
+.score-cell.score-mid { color: var(--orange); }
+.score-cell.score-low { color: var(--red); }
+
 /* Pagination */
 .pagination {
   display: flex;

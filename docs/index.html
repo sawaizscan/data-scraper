@@ -29,8 +29,8 @@
       <div class="hero-badge">Live Google Maps Scanner</div>
       <h1 class="hero-title">Find Real Businesses <span class="gradient-text">Without Websites</span></h1>
       <p class="hero-subtitle">
-        Scans Google Maps across US cities to find businesses with no web presence. 
-        Real names, real phone numbers — ready for outreach.
+        Real US businesses scraped from Google Maps that have no website. 
+        Ranked by likelihood to need your web services. Ready for outreach.
       </p>
       <div class="hero-stats">
         <div class="hero-stat">
@@ -47,11 +47,7 @@
         </div>
       </div>
       <div class="hero-actions">
-        <button class="btn btn-primary btn-glow" id="scanBtn" onclick="startScan()">
-          <span class="btn-icon">&#9830;</span>
-          <span class="btn-text">Start Scan</span>
-        </button>
-        <button class="btn btn-outline" onclick="exportCSV()" id="exportBtn" disabled>
+        <button class="btn btn-outline" onclick="exportCSV()" id="exportBtn">
           <span class="btn-icon">&#8615;</span>
           <span class="btn-text">Export CSV</span>
         </button>
@@ -61,22 +57,6 @@
 
   <section class="scan-panel" id="scanPanel">
     <div class="container">
-      <div class="scan-progress" id="scanProgress" style="display:none;">
-        <div class="progress-header">
-          <div class="progress-title">
-            <span class="pulse-dot"></span>
-            <span id="scanStatusText">Scanning business directories...</span>
-          </div>
-          <span class="progress-count" id="progressCount">0 / 0</span>
-        </div>
-        <div class="progress-bar-track">
-          <div class="progress-bar-fill" id="progressFill"></div>
-        </div>
-        <div class="progress-details">
-          <span id="progressDetail">Initializing scan engines...</span>
-          <span id="progressPercent">0%</span>
-        </div>
-      </div>
 
       <div class="scan-filters" id="scanFilters">
         <div class="filter-group">
@@ -115,13 +95,12 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>#</th>
+              <th>Rank</th>
               <th>Company Name</th>
               <th>Phone</th>
               <th>Location</th>
               <th>Industry</th>
-              <th>Address</th>
-              <th>Status</th>
+              <th>Lead Score</th>
             </tr>
           </thead>
           <tbody id="tableBody">
@@ -137,8 +116,8 @@
 
       <div class="empty-state" id="emptyState" style="display:none;">
         <div class="empty-icon">&#128269;</div>
-        <h3>No Results Yet</h3>
-        <p>Click "Start Scan" to search Google Maps for businesses without websites in your target area.</p>
+        <h3>No Results</h3>
+        <p>No businesses match your current filters. Try adjusting your search.</p>
       </div>
     </div>
   </section>

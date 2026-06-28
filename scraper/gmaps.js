@@ -53,7 +53,7 @@ async function searchGoogleMaps(browser, industry, city, state, progressCb) {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
   });
 
-  const page = await context.newPage();
+    const page = await context.newPage();
   const results = [];
 
   try {
@@ -63,15 +63,16 @@ async function searchGoogleMaps(browser, industry, city, state, progressCb) {
     try {
       await page.waitForSelector('[role="feed"]', { timeout: 10000 });
     } catch {
-      await context.close();
       return results;
     }
 
     for (let scroll = 0; scroll < 8; scroll++) {
-      await page.evaluate(() => {
-        const feed = document.querySelector('[role="feed"]');
-        if (feed) feed.scrollBy(0, 800);
-      });
+      try {
+        await page.evaluate(() => {
+          const feed = document.querySelector('[role="feed"]');
+          if (feed) feed.scrollBy(0, 800);
+        });
+      } catch {}
       await delay(1000);
     }
 
@@ -94,25 +95,21 @@ async function searchGoogleMaps(browser, industry, city, state, progressCb) {
         const phoneMatch = text.match(/([(+]?\d{3}[)]?[-\s.]?\d{3}[-\s.]?\d{4})/);
         const phone = phoneMatch ? phoneMatch[1] : '';
 
-        const addrMatch = text.match(/(\d+\s+[A-Za-z0-9\s,.]{5,80}(?:TX|CA|NY|FL|IL|PA|OH|GA|NC|MI|AZ|TN|OR|NV|KY|WI|NM|MO|NE|CO|MD|IN|MN|AL|SC|VA|WA)\s+\d{5})/);
-        const address = addrMatch ? addrMatch[1] : '';
-
-        entries.push({ name, phone, address, hasWebsite });
+        entries.push({ name, phone, hasWebsite });
       });
 
       return entries;
     });
 
     for (const biz of businesses) {
-      if (!biz.phone && !biz.address) continue;
+      if (!biz.phone) continue;
 
-      const locParts = query.split(' near ')[1]?.split(', ') || [city, state];
       results.push({
         company: biz.name,
         phone: biz.phone,
-        address: biz.address,
-        city: locParts[0] || city,
-        state: locParts[1] || state,
+        address: '',
+        city,
+        state,
         industry,
         source: 'Google Maps',
         scannedAt: new Date().toISOString(),
@@ -124,7 +121,7 @@ async function searchGoogleMaps(browser, industry, city, state, progressCb) {
     if (progressCb) progressCb(`Error: ${industry} in ${city}: ${e.message}`);
   }
 
-  await context.close();
+  try { await context.close(); } catch {}
   return results;
 }
 
@@ -161,4 +158,19 @@ async function scan({ industries = INDUSTRIES, cities = CITIES, concurrency = 2,
   return allResults;
 }
 
-module.exports = { scan, INDUSTRIES, CITIES };
+async function searchOne(industry, city, state) {
+  let browser;
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-blink-features=AutomationControlled']
+    });
+    return await searchGoogleMaps(browser, industry, city, state, null);
+  } catch (e) {
+    return [];
+  } finally {
+    if (browser) try { await browser.close(); } catch {}
+  }
+}
+
+module.exports = { scan, searchOne, INDUSTRIES, CITIES };
