@@ -26,24 +26,24 @@
   <header class="hero">
     <div class="hero-bg"></div>
     <div class="hero-content">
-      <div class="hero-badge">Real-time Business Intelligence</div>
-      <h1 class="hero-title">Uncover <span class="gradient-text">Untapped</span> Business Opportunities</h1>
+      <div class="hero-badge">Live Google Maps Scanner</div>
+      <h1 class="hero-title">Find Real Businesses <span class="gradient-text">Without Websites</span></h1>
       <p class="hero-subtitle">
-        Scan millions of US businesses to find companies without a web presence — 
-        prime prospects ready for your services. Get names, phone numbers, and insights instantly.
+        Scans Google Maps across US cities to find businesses with no web presence. 
+        Real names, real phone numbers — ready for outreach.
       </p>
       <div class="hero-stats">
         <div class="hero-stat">
-          <span class="stat-value">10M+</span>
-          <span class="stat-label">Businesses Indexed</span>
+          <span class="stat-value" id="heroTotal">0</span>
+          <span class="stat-label">Businesses Found</span>
         </div>
         <div class="hero-stat">
-          <span class="stat-value">50</span>
+          <span class="stat-value" id="heroStates">0</span>
           <span class="stat-label">States Covered</span>
         </div>
         <div class="hero-stat">
-          <span class="stat-value">Real-Time</span>
-          <span class="stat-label">Data Freshness</span>
+          <span class="stat-value">Google Maps</span>
+          <span class="stat-label">Data Source</span>
         </div>
       </div>
       <div class="hero-actions">
@@ -120,9 +120,8 @@
               <th>Phone</th>
               <th>Location</th>
               <th>Industry</th>
-              <th>Employees</th>
-              <th>Revenue</th>
-              <th>Rating</th>
+              <th>Address</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody id="tableBody">
@@ -139,7 +138,7 @@
       <div class="empty-state" id="emptyState" style="display:none;">
         <div class="empty-icon">&#128269;</div>
         <h3>No Results Yet</h3>
-        <p>Click "Start Scan" to begin searching for businesses without a website in our database.</p>
+        <p>Click "Start Scan" to search Google Maps for businesses without websites in your target area.</p>
       </div>
     </div>
   </section>

@@ -1,4 +1,3 @@
-let allBusinesses = [];
 let currentPage = 1;
 let currentData = [];
 let isLoading = false;
@@ -24,48 +23,20 @@ const nextPage = document.getElementById('nextPage');
 const exportBtn = document.getElementById('exportBtn');
 const scanBtn = document.getElementById('scanBtn');
 
-function sleep(ms) {
-  return new Promise(r => setTimeout(r, ms));
-}
-
-async function updateScanProgress(step, totalSteps, detail) {
-  const pct = Math.min(Math.round((step / totalSteps) * 100), 100);
-  progressFill.style.width = pct + '%';
-  progressPercent.textContent = pct + '%';
-  progressDetail.textContent = detail;
-
-  const statuses = [
-    'Initializing scan engines...',
-    'Querying Yellow Pages directory...',
-    'Cross-referencing BBB listings...',
-    'Checking Chamber of Commerce records...',
-    'Validating business registrations...',
-    'Filtering for no-website businesses...',
-    'Compiling results...'
-  ];
-  if (step < statuses.length) {
-    scanStatusText.textContent = statuses[step];
-  }
-  progressCount.textContent = `${step} / ${totalSteps}`;
-  await sleep(300 + Math.random() * 400);
-}
-
 function renderTable(data) {
   tableBody.innerHTML = '';
   if (!data || data.length === 0) return;
 
   data.forEach((biz) => {
-    const stars = '\u2605'.repeat(Math.floor(biz.rating)) + '\u2606'.repeat(5 - Math.floor(biz.rating));
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${biz.id}</td>
+      <td>${biz.id || ''}</td>
       <td><span class="company-name">${biz.company}</span></td>
       <td><a href="tel:${biz.phone}" class="phone-link">${biz.phone}</a></td>
-      <td>${biz.city}, ${biz.state}</td>
-      <td>${biz.industry}</td>
-      <td>${biz.employees}</td>
-      <td><span class="revenue-cell">${biz.estimatedRevenue}</span></td>
-      <td><span class="rating-star">${stars}</span> <span style="color:var(--text-muted);font-size:12px;">${biz.rating}</span></td>
+      <td>${biz.city || ''}, ${biz.state || ''}</td>
+      <td>${biz.industry || ''}</td>
+      <td>${biz.address || ''}</td>
+      <td><span class="no-website-badge">No Website</span></td>
     `;
     tableBody.appendChild(row);
   });
@@ -77,61 +48,49 @@ function updatePagination(page, totalPages) {
   nextPage.disabled = page >= totalPages;
 }
 
-function getFilteredData() {
+async function loadData() {
   const state = document.getElementById('stateFilter').value;
-  const search = document.getElementById('searchInput').value.toLowerCase();
-  const limit = parseInt(document.getElementById('limitSelect').value);
+  const search = document.getElementById('searchInput').value;
+  const limit = document.getElementById('limitSelect').value;
 
-  let filtered = [...allBusinesses];
+  try {
+    const params = new URLSearchParams({
+      page: currentPage,
+      limit,
+      ...(state && { state }),
+      ...(search && { search })
+    });
+    const res = await fetch(`/api/scan?${params}`);
+    const result = await res.json();
 
-  if (state) {
-    filtered = filtered.filter(b => b.state === state);
-  }
-  if (search) {
-    filtered = filtered.filter(b =>
-      b.company.toLowerCase().includes(search) ||
-      b.city.toLowerCase().includes(search) ||
-      b.industry.toLowerCase().includes(search) ||
-      b.phone.includes(search)
-    );
-  }
+    scanProgress.style.display = 'none';
 
-  return { filtered, limit };
-}
+    if (!result.data || result.data.length === 0) {
+      emptyState.style.display = 'block';
+      resultsHeader.style.display = 'none';
+      resultsTable.style.display = 'none';
+      pagination.style.display = 'none';
+      return;
+    }
 
-function loadData() {
-  const { filtered, limit } = getFilteredData();
-  const totalResults = filtered.length;
-  const totalPages = Math.ceil(totalResults / limit) || 1;
-  const startIndex = (currentPage - 1) * limit;
-  const paginatedData = filtered.slice(startIndex, startIndex + limit);
+    currentData = result.data;
+    resultsCount.textContent = result.pagination.totalResults;
+    scanSources.textContent = 'Sources: ' + (result.scanInfo?.sources?.join(', ') || 'Yellow Pages');
+    scanTime.textContent = 'Total in DB: ' + (result.scanInfo?.totalBusinessesInDatabase || 0);
 
-  scanProgress.style.display = 'none';
+    resultsHeader.style.display = 'flex';
+    resultsTable.style.display = 'block';
+    pagination.style.display = 'flex';
 
-  if (paginatedData.length === 0) {
+    renderTable(result.data);
+    updatePagination(currentPage, result.pagination.totalPages);
+    exportBtn.disabled = false;
+  } catch (err) {
+    console.error('Load failed:', err);
+    scanProgress.style.display = 'none';
     emptyState.style.display = 'block';
-    resultsHeader.style.display = 'none';
-    resultsTable.style.display = 'none';
-    pagination.style.display = 'none';
-    isLoading = false;
-    scanBtn.disabled = false;
-    return;
+    emptyState.querySelector('p').textContent = 'Failed to load data.';
   }
-
-  currentData = paginatedData;
-  resultsCount.textContent = totalResults;
-  scanSources.textContent = 'Sources: Yellow Pages, BBB.org, Chamber of Commerce, US Business Registry';
-  scanTime.textContent = 'Scanned: ' + new Date().toLocaleString();
-
-  resultsHeader.style.display = 'flex';
-  resultsTable.style.display = 'block';
-  pagination.style.display = 'flex';
-
-  renderTable(paginatedData);
-  updatePagination(currentPage, totalPages);
-  exportBtn.disabled = false;
-  isLoading = false;
-  scanBtn.disabled = false;
 }
 
 async function startScan() {
@@ -147,20 +106,60 @@ async function startScan() {
   resultsTable.style.display = 'none';
   pagination.style.display = 'none';
 
-  const totalSteps = 7;
-  for (let i = 0; i < totalSteps; i++) {
-    await updateScanProgress(i + 1, totalSteps, '');
-  }
+  scanStatusText.textContent = 'Starting scan...';
+  progressFill.style.width = '0%';
+  progressPercent.textContent = '0%';
+  progressDetail.textContent = 'Initializing...';
+  progressCount.textContent = '0 / ?';
 
-  loadData();
+  const evtSource = new EventSource('/api/scan/start');
+
+  evtSource.addEventListener('progress', (e) => {
+    const data = JSON.parse(e.data);
+    progressDetail.textContent = data.message;
+  });
+
+  evtSource.addEventListener('status', (e) => {
+    const data = JSON.parse(e.data);
+    scanStatusText.textContent = data.message;
+    if (data.progress) {
+      progressFill.style.width = data.progress + '%';
+      progressPercent.textContent = data.progress + '%';
+    }
+  });
+
+  evtSource.addEventListener('complete', (e) => {
+    evtSource.close();
+    scanStatusText.textContent = 'Scan complete!';
+    progressFill.style.width = '100%';
+    progressPercent.textContent = '100%';
+
+    setTimeout(() => {
+      loadData();
+      isLoading = false;
+      scanBtn.disabled = false;
+    }, 500);
+  });
+
+  evtSource.addEventListener('error', (e) => {
+    evtSource.close();
+    const data = e.data ? JSON.parse(e.data) : {};
+    scanStatusText.textContent = data.message || 'Scan failed';
+    isLoading = false;
+    scanBtn.disabled = false;
+    setTimeout(() => {
+      loadData();
+    }, 1000);
+  });
 }
 
 function changePage(delta) {
-  if (isLoading) return;
-  const { filtered, limit } = getFilteredData();
-  const totalPages = Math.ceil(filtered.length / limit) || 1;
-  const newPage = currentPage + delta;
-  if (newPage < 1 || newPage > totalPages) return;
+  const match = pageInfo.textContent.match(/Page (\d+) of (\d+)/);
+  if (!match) return;
+  const cur = parseInt(match[1]);
+  const total = parseInt(match[2]);
+  const newPage = cur + delta;
+  if (newPage < 1 || newPage > total) return;
   currentPage = newPage;
   loadData();
 }
@@ -168,18 +167,14 @@ function changePage(delta) {
 function applyFilters() {
   if (!resultsTable.style.display || resultsTable.style.display === 'none') return;
   currentPage = 1;
-  scanProgress.style.display = 'block';
-  resultsHeader.style.display = 'none';
-  resultsTable.style.display = 'none';
-  pagination.style.display = 'none';
   loadData();
 }
 
 function exportCSV() {
   if (!currentData.length) return;
-  let csv = 'ID,Company,Phone,City,State,Industry,Employees,Revenue,Rating\n';
+  let csv = 'Company,Phone,City,State,Industry,Address\n';
   currentData.forEach(b => {
-    csv += `${b.id},"${b.company}",${b.phone},${b.city},${b.state},${b.industry},${b.employees},${b.estimatedRevenue},${b.rating}\n`;
+    csv += `"${b.company}","${b.phone}","${b.city || ''}","${b.state || ''}","${b.industry || ''}","${b.address || ''}"\n`;
   });
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
@@ -192,28 +187,33 @@ function exportCSV() {
   URL.revokeObjectURL(url);
 }
 
-function loadStates() {
-  const states = [...new Set(allBusinesses.map(b => b.state))].sort();
-  const sel = document.getElementById('stateFilter');
-  states.forEach(s => {
-    const opt = document.createElement('option');
-    opt.value = s;
-    opt.textContent = s;
-    sel.appendChild(opt);
-  });
-}
-
-async function init() {
+async function loadStates() {
   try {
-    const res = await fetch('data/businesses.json');
-    allBusinesses = await res.json();
-    loadStates();
+    const res = await fetch('/api/states');
+    const states = await res.json();
+    const sel = document.getElementById('stateFilter');
+    states.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      sel.appendChild(opt);
+    });
   } catch (e) {
-    console.error('Failed to load data', e);
-    emptyState.style.display = 'block';
-    emptyState.querySelector('h3').textContent = 'Data Load Failed';
-    emptyState.querySelector('p').textContent = 'Could not load business database. Try refreshing.';
+    console.log('States not loaded');
   }
 }
 
-document.addEventListener('DOMContentLoaded', init);
+async function loadHeroStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const stats = await res.json();
+    document.getElementById('heroTotal').textContent = stats.total || 0;
+    document.getElementById('heroStates').textContent = stats.states || 0;
+  } catch (e) {}
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadHeroStats();
+  loadStates();
+  loadData();
+});

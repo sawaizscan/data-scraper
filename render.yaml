@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: data-scraper
+    env: node
+    buildCommand: npm install && npx playwright install chromium
+    startCommand: npm start
+    healthCheckPath: /api/stats
+    envVars:
+      - key: NODE_VERSION
+        value: 20.20.2
