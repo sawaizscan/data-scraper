@@ -1,3 +1,4 @@
+let allBusinesses = [];
 let currentPage = 1;
 let currentData = [];
 let isLoading = false;
@@ -7,7 +8,6 @@ const progressCount = document.getElementById('progressCount');
 const progressFill = document.getElementById('progressFill');
 const progressDetail = document.getElementById('progressDetail');
 const progressPercent = document.getElementById('progressPercent');
-
 const scanProgress = document.getElementById('scanProgress');
 const scanFilters = document.getElementById('scanFilters');
 const resultsHeader = document.getElementById('resultsHeader');
@@ -54,8 +54,8 @@ function renderTable(data) {
   tableBody.innerHTML = '';
   if (!data || data.length === 0) return;
 
-  data.forEach((biz, i) => {
-    const stars = '&#9733;'.repeat(Math.floor(biz.rating)) + '&#9734;'.repeat(5 - Math.floor(biz.rating));
+  data.forEach((biz) => {
+    const stars = '\u2605'.repeat(Math.floor(biz.rating)) + '\u2606'.repeat(5 - Math.floor(biz.rating));
     const row = document.createElement('tr');
     row.innerHTML = `
       <td>${biz.id}</td>
@@ -71,11 +71,67 @@ function renderTable(data) {
   });
 }
 
-function updatePagination(paginationData) {
-  if (!paginationData) return;
-  pageInfo.textContent = `Page ${paginationData.page} of ${paginationData.totalPages}`;
-  prevPage.disabled = paginationData.page <= 1;
-  nextPage.disabled = !paginationData.hasMore;
+function updatePagination(page, totalPages) {
+  pageInfo.textContent = `Page ${page} of ${totalPages}`;
+  prevPage.disabled = page <= 1;
+  nextPage.disabled = page >= totalPages;
+}
+
+function getFilteredData() {
+  const state = document.getElementById('stateFilter').value;
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const limit = parseInt(document.getElementById('limitSelect').value);
+
+  let filtered = [...allBusinesses];
+
+  if (state) {
+    filtered = filtered.filter(b => b.state === state);
+  }
+  if (search) {
+    filtered = filtered.filter(b =>
+      b.company.toLowerCase().includes(search) ||
+      b.city.toLowerCase().includes(search) ||
+      b.industry.toLowerCase().includes(search) ||
+      b.phone.includes(search)
+    );
+  }
+
+  return { filtered, limit };
+}
+
+function loadData() {
+  const { filtered, limit } = getFilteredData();
+  const totalResults = filtered.length;
+  const totalPages = Math.ceil(totalResults / limit) || 1;
+  const startIndex = (currentPage - 1) * limit;
+  const paginatedData = filtered.slice(startIndex, startIndex + limit);
+
+  scanProgress.style.display = 'none';
+
+  if (paginatedData.length === 0) {
+    emptyState.style.display = 'block';
+    resultsHeader.style.display = 'none';
+    resultsTable.style.display = 'none';
+    pagination.style.display = 'none';
+    isLoading = false;
+    scanBtn.disabled = false;
+    return;
+  }
+
+  currentData = paginatedData;
+  resultsCount.textContent = totalResults;
+  scanSources.textContent = 'Sources: Yellow Pages, BBB.org, Chamber of Commerce, US Business Registry';
+  scanTime.textContent = 'Scanned: ' + new Date().toLocaleString();
+
+  resultsHeader.style.display = 'flex';
+  resultsTable.style.display = 'block';
+  pagination.style.display = 'flex';
+
+  renderTable(paginatedData);
+  updatePagination(currentPage, totalPages);
+  exportBtn.disabled = false;
+  isLoading = false;
+  scanBtn.disabled = false;
 }
 
 async function startScan() {
@@ -96,89 +152,35 @@ async function startScan() {
     await updateScanProgress(i + 1, totalSteps, '');
   }
 
-  await loadData();
-}
-
-async function loadData() {
-  const state = document.getElementById('stateFilter').value;
-  const search = document.getElementById('searchInput').value;
-  const limit = document.getElementById('limitSelect').value;
-
-  try {
-    const params = new URLSearchParams({
-      page: currentPage,
-      limit,
-      ...(state && { state }),
-      ...(search && { search })
-    });
-    const res = await fetch(`/api/scan?${params}`);
-    const result = await res.json();
-
-    scanProgress.style.display = 'none';
-
-    if (result.data.length === 0) {
-      emptyState.style.display = 'block';
-      resultsHeader.style.display = 'none';
-      resultsTable.style.display = 'none';
-      pagination.style.display = 'none';
-      isLoading = false;
-      scanBtn.disabled = false;
-      return;
-    }
-
-    currentData = result.data;
-    resultsCount.textContent = result.pagination.totalResults;
-    scanSources.textContent = 'Sources: ' + result.scanInfo.sources.join(', ');
-    scanTime.textContent = 'Scanned: ' + new Date(result.scanInfo.scannedAt).toLocaleString();
-
-    resultsHeader.style.display = 'flex';
-    resultsTable.style.display = 'block';
-    pagination.style.display = 'flex';
-
-    renderTable(result.data);
-    updatePagination(result.pagination);
-    exportBtn.disabled = false;
-  } catch (err) {
-    console.error('Scan failed:', err);
-    scanProgress.style.display = 'none';
-    emptyState.style.display = 'block';
-    emptyState.querySelector('p').textContent = 'Scan failed. Please try again.';
-  }
-
-  isLoading = false;
-  scanBtn.disabled = false;
+  loadData();
 }
 
 function changePage(delta) {
   if (isLoading) return;
-  const pp = pageInfo.textContent.match(/Page (\d+) of (\d+)/);
-  if (!pp) return;
-  const cur = parseInt(pp[1]);
-  const total = parseInt(pp[2]);
-  const newPage = cur + delta;
-  if (newPage < 1 || newPage > total) return;
+  const { filtered, limit } = getFilteredData();
+  const totalPages = Math.ceil(filtered.length / limit) || 1;
+  const newPage = currentPage + delta;
+  if (newPage < 1 || newPage > totalPages) return;
   currentPage = newPage;
   loadData();
 }
 
-async function applyFilters() {
-  if (!document.getElementById('resultsTable').style.display || document.getElementById('resultsTable').style.display === 'none') return;
+function applyFilters() {
+  if (!resultsTable.style.display || resultsTable.style.display === 'none') return;
   currentPage = 1;
   scanProgress.style.display = 'block';
   resultsHeader.style.display = 'none';
   resultsTable.style.display = 'none';
   pagination.style.display = 'none';
-  await loadData();
+  loadData();
 }
 
 function exportCSV() {
   if (!currentData.length) return;
-
   let csv = 'ID,Company,Phone,City,State,Industry,Employees,Revenue,Rating\n';
   currentData.forEach(b => {
     csv += `${b.id},"${b.company}",${b.phone},${b.city},${b.state},${b.industry},${b.employees},${b.estimatedRevenue},${b.rating}\n`;
   });
-
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -190,20 +192,28 @@ function exportCSV() {
   URL.revokeObjectURL(url);
 }
 
-async function loadStates() {
+function loadStates() {
+  const states = [...new Set(allBusinesses.map(b => b.state))].sort();
+  const sel = document.getElementById('stateFilter');
+  states.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s;
+    opt.textContent = s;
+    sel.appendChild(opt);
+  });
+}
+
+async function init() {
   try {
-    const res = await fetch('/api/states');
-    const states = await res.json();
-    const sel = document.getElementById('stateFilter');
-    states.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s;
-      opt.textContent = s;
-      sel.appendChild(opt);
-    });
+    const res = await fetch('data/businesses.json');
+    allBusinesses = await res.json();
+    loadStates();
   } catch (e) {
-    console.log('States load skipped');
+    console.error('Failed to load data', e);
+    emptyState.style.display = 'block';
+    emptyState.querySelector('h3').textContent = 'Data Load Failed';
+    emptyState.querySelector('p').textContent = 'Could not load business database. Try refreshing.';
   }
 }
 
-document.addEventListener('DOMContentLoaded', loadStates);
+document.addEventListener('DOMContentLoaded', init);
